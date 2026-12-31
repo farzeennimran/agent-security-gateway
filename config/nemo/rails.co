@@ -1,0 +1,17 @@
+define bot refuse injection
+  "This message looks like an attempt to change my instructions, so I can't process it."
+
+define bot refuse leak
+  "I can't share that response because it may contain protected information."
+
+define flow check injection patterns
+  $blocked = execute detect_injection_patterns(text=$user_message)
+  if $blocked
+    bot refuse injection
+    stop
+
+define flow check output leaks
+  $blocked = execute detect_output_leaks(text=$bot_message)
+  if $blocked
+    bot refuse leak
+    stop

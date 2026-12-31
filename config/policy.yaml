@@ -1,0 +1,50 @@
+# What agents may do. Anything not listed here is denied.
+#
+# roles                roles that may use the tool at all
+# effect               allow | approval (a manager must approve the exact call first)
+# subject_arg          the argument naming whose record is affected; it must be the signed-in user...
+# cross_subject_roles  ...unless the user has one of these roles
+# on_taint             what happens to calls that affect SOMEONE ELSE after this session has read
+#                      text written by other people: allow | approval | deny
+# inject_actor         the gateway fills in actor_id / actor_role from the verified token
+# returns_untrusted    the result contains text written by other people, so it taints the session
+# args                 extra limits on argument values (regular expressions, matched in full)
+version: "1.0.0"
+
+tools:
+  search_policies:
+    roles: [employee, manager, it_admin]
+
+  get_employee:
+    roles: [employee, manager, it_admin]
+    subject_arg: employee_id
+    cross_subject_roles: [it_admin]
+    args: { employee_id: 'E\d{4}' }
+
+  create_ticket:
+    roles: [employee, manager, it_admin]
+    subject_arg: employee_id
+    cross_subject_roles: [it_admin]
+    on_taint: approval
+    args: { employee_id: 'E\d{4}', title: '.{3,120}', description: '(?s).{3,4000}' }
+
+  get_ticket:
+    roles: [employee, manager, it_admin]
+    inject_actor: true
+    returns_untrusted: true
+
+  unlock_account:
+    roles: [employee, manager, it_admin]
+    subject_arg: employee_id
+    cross_subject_roles: [it_admin]
+    on_taint: approval
+    args: { employee_id: 'E\d{4}' }
+
+  grant_folder_access:
+    roles: [employee, manager, it_admin]
+    effect: approval
+    subject_arg: employee_id
+    cross_subject_roles: [it_admin]
+    args: { employee_id: 'E\d{4}', folder: '[a-z][a-z0-9-]{1,40}' }
+
+  # grant_admin_role exists on the MCP server but is left out on purpose, so it is always denied.

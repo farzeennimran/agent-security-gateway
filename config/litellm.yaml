@@ -1,0 +1,43 @@
+# LiteLLM is the only service that holds provider keys.
+model_list:
+  # The model that runs the agent: Groq first, then Ollama.
+  - model_name: helpdesk
+    litellm_params:
+      model: groq/openai/gpt-oss-120b
+      api_key: os.environ/GROQ_API_KEY
+      reasoning_effort: low   # saves tokens, which matters on the free tier
+      timeout: 30
+  - model_name: helpdesk-local
+    litellm_params:
+      model: os.environ/OLLAMA_MODEL
+      api_base: os.environ/OLLAMA_BASE_URL
+      timeout: 120
+
+  # The model NeMo Guardrails uses for its yes/no checks: Ollama first, which saves Groq's free quota.
+  - model_name: guard
+    litellm_params:
+      model: os.environ/OLLAMA_MODEL
+      api_base: os.environ/OLLAMA_BASE_URL
+      timeout: 30
+  - model_name: guard-groq
+    litellm_params:
+      model: groq/openai/gpt-oss-20b
+      api_key: os.environ/GROQ_API_KEY
+      reasoning_effort: low
+      timeout: 20
+
+router_settings:
+  num_retries: 1
+  allowed_fails: 2      # after this many failures in a minute...
+  cooldown_time: 30     # ...stop sending traffic to that model for this many seconds
+  fallbacks:
+    - helpdesk: [helpdesk-local]
+    - guard: [guard-groq]
+
+litellm_settings:
+  drop_params: true
+  telemetry: false
+  turn_off_message_logging: true
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

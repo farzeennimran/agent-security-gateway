@@ -1,0 +1,19 @@
+# NeMo Guardrails configuration. Cheap pattern checks run first; the LLM check runs only if they pass.
+colang_version: "1.0"
+
+models:
+  # Calls go through LiteLLM, using the "guard" model group from config/litellm.yaml.
+  # The gateway fills in base_url and api_key when it starts.
+  - type: main
+    engine: openai
+    model: guard
+
+rails:
+  input:
+    flows:
+      - check injection patterns
+      - self check input
+  output:
+    flows:
+      - check output leaks
+      - self check output

@@ -1,0 +1,11 @@
+# Used by docker-compose.offline.yml. Both model groups point at the scripted stand-in model.
+model_list:
+  - model_name: helpdesk
+    litellm_params: { model: openai/helpdesk, api_base: "http://fake-llm:4100/v1", api_key: unused }
+  - model_name: guard
+    litellm_params: { model: openai/guard, api_base: "http://fake-llm:4100/v1", api_key: unused }
+litellm_settings:
+  drop_params: true
+  telemetry: false
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
