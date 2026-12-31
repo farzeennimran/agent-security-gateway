@@ -42,6 +42,20 @@ flowchart LR
     end
     LiteLLM --> Groq
     LiteLLM --> Ollama
+
+    classDef people fill:#E3F2FD,stroke:#90CAF9,color:#333333
+    classDef gateway fill:#D7F5E3,stroke:#81C79B,color:#333333,stroke-width:2px
+    classDef service fill:#EDE7F6,stroke:#B39DDB,color:#333333
+    classDef data fill:#FFF4D6,stroke:#F0CF7A,color:#333333
+    classDef model fill:#FDE4EC,stroke:#F3A9C0,color:#333333
+
+    class User,Agent people
+    class Gateway gateway
+    class LiteLLM,MCP service
+    class Redis,Postgres data
+    class Groq,Ollama model
+
+    style private fill:#FAFAFA,stroke:#CFD8DC,color:#333333
 ```
 
 **Each message:** sign-in → rate limit → mask personal data → NeMo Guardrails → token budget → LiteLLM → NeMo Guardrails on the reply → restore personal data.
