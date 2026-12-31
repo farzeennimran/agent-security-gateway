@@ -77,6 +77,8 @@ make dev
 
 Then open <http://localhost:8000>.
 
+![IT Helpdesk](images/it-helpdesk.png)
+
 ## Run it with real models
 
 You need Docker with Compose, [Ollama](https://ollama.com) and a free [Groq API key](https://console.groq.com/keys).
