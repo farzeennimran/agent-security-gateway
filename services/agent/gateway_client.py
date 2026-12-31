@@ -1,11 +1,8 @@
 """The agent's only connection to the outside: the gateway."""
 
 from typing import Any
-
 import httpx
-
 from loop import Refused
-
 
 class GatewayBackend:
     def __init__(self, http: httpx.AsyncClient, authorization: str, session: str, prompt: str):
