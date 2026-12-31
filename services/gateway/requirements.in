@@ -1,0 +1,15 @@
+fastapi==0.170.8
+uvicorn==0.58.0
+httpx==0.29.0
+mcp==2.4.1
+nemoguardrails==0.25.0
+presidio-analyzer==2.2.366
+en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+asyncpg==0.32.0
+redis==8.2.1
+pyjwt==2.15.1
+pyyaml
+jsonschema
+prometheus-client
+opentelemetry-sdk==1.46.2
+opentelemetry-exporter-otlp-proto-http==1.46.2

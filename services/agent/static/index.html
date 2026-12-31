@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IT Helpdesk Agent</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>IT Helpdesk Agent</h1>
+      <p id="budget">Every request passes through the security gateway.</p>
+    </div>
+    <label>Signed in as
+      <select id="user">
+        <option value="E1002">Sam Rivera, employee</option>
+        <option value="E1004">Alex Petrov, employee</option>
+        <option value="E1003">Dana Okafor, IT admin</option>
+        <option value="E1001">Maya Chen, manager</option>
+      </select>
+    </label>
+  </header>
+  <main>
+    <section class="chat" aria-label="Conversation">
+      <div id="log" role="log" aria-live="polite"></div>
+      <div id="examples" aria-label="Example messages"></div>
+      <form id="form">
+        <label class="sr" for="message">Message</label>
+        <input id="message" autocomplete="off" maxlength="8000" placeholder="Describe your IT problem">
+        <button id="send">Send</button>
+        <button id="reset" type="button" class="quiet">New chat</button>
+      </form>
+    </section>
+    <aside aria-label="Approvals">
+      <h2>Waiting for your approval</h2>
+      <div id="approvals"></div>
+    </aside>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
