@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push: { branches: [main] }
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17.12-alpine
+        env: { POSTGRES_PASSWORD: ci-only }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:8.8.6-alpine
+        ports: ["6379:6379"]
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:ci-only@127.0.0.1:5432/postgres
+      TEST_REDIS_URL: redis://127.0.0.1:6379/0
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: "**/requirements*.txt" }
+      - run: pip install --require-hashes -r services/gateway/requirements.txt
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check . && ruff format --check .
+      - name: Tool definitions match the reviewed ones
+        run: python scripts/pin_tools.py --check
+      - run: pytest -q
+      - name: Pattern checks have not got worse
+        run: python evals/run_evals.py --min-catch-rate 0.40 --max-false-positives 0.05
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v3
+        env: { GITHUB_TOKEN: "${{ github.token }}" }
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 scripts/setup_env.py
+      - name: Start the full stack with the scripted model
+        run: make up-offline
+      - name: Attacks must fail when they go through the gateway
+        run: make demo | tee demo.txt && grep -q "0 of 4 with it" demo.txt
+      - name: The agent has no network route around the gateway
+        run: |
+          for target in litellm:4000 mcp-helpdesk:9000 postgres:5432 redis:6379; do
+            docker compose exec -T agent python -c "
+          import socket, sys
+          host, port = '$target'.split(':')
+          try:
+              socket.create_connection((host, int(port)), 3)
+          except OSError:
+              sys.exit(0)
+          sys.exit('the agent can reach $target')"
+          done
+      - name: Scan the gateway image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: agent-security-gateway/gateway
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Scan the agent image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: agent-security-gateway-agent
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Scan the MCP server image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: agent-security-gateway-mcp-helpdesk
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - if: failure()
+        run: docker compose logs --tail 100
