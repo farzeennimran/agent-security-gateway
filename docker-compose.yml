@@ -1,0 +1,168 @@
+# Two networks keep the parts separate:
+#   frontend  agent <-> gateway
+#   backend   gateway <-> LiteLLM, MCP server, Postgres, Redis
+# The agent is only on "frontend", so it has no network route around the gateway.
+name: agent-security-gateway
+
+x-hardened: &hardened
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  agent:
+    <<: *hardened
+    build: { context: ., dockerfile: services/agent/Dockerfile }
+    environment:
+      GATEWAY_URL: http://gateway:8080
+    ports: ["127.0.0.1:8000:8000"]
+    networks: [frontend]
+    depends_on:
+      gateway: { condition: service_healthy }
+
+  gateway:
+    <<: *hardened
+    build: { context: ., dockerfile: services/gateway/Dockerfile }
+    image: agent-security-gateway/gateway
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Run make env first}
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?Run make env first}
+      MCP_TOKEN: ${MCP_TOKEN:?Run make env first}
+      GATEWAY_DATABASE_URL: postgresql://gateway_app:${GATEWAY_DB_PASSWORD}@postgres:5432/helpdesk
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      LITELLM_URL: http://litellm:4000
+      MCP_URL: http://mcp-helpdesk:9000/mcp
+      DEMO_LOGIN: ${DEMO_LOGIN:-true}
+      LLM_GUARDRAILS: ${LLM_GUARDRAILS:-true}
+      TOKENS_PER_USER_PER_DAY: ${TOKENS_PER_USER_PER_DAY:-100000}
+      TOKENS_PER_SESSION: ${TOKENS_PER_SESSION:-40000}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT-http://jaeger:4318}
+      NEMO_GUARDRAILS_NO_USAGE_STATS: "1"
+    ports: ["127.0.0.1:8080:8080"]
+    networks: [frontend, backend]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      mcp-helpdesk: { condition: service_healthy }
+      litellm: { condition: service_healthy }
+
+  mcp-helpdesk:
+    <<: *hardened
+    build: { context: ., dockerfile: services/mcp_helpdesk/Dockerfile }
+    environment:
+      HELPDESK_DATABASE_URL: postgresql://helpdesk_app:${HELPDESK_DB_PASSWORD}@postgres:5432/helpdesk
+      MCP_TOKEN: ${MCP_TOKEN:?Run make env first}
+      MCP_ALLOWED_HOSTS: "mcp-helpdesk:9000,127.0.0.1:*"
+    networks: [backend]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  litellm:
+    image: ghcr.io/berriai/litellm:v1.116.0@sha256:3da50b8ad7c69c7188b1da1bde3c42f0b60d87abdf4d931a374e916dfc041c31
+    restart: unless-stopped
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?Run make env first}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OLLAMA_MODEL: ollama_chat/${OLLAMA_MODEL:-llama3.2:3b}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    volumes: ["./config/litellm.yaml:/app/config.yaml:ro"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    networks: [backend, internet]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 10
+
+  postgres:
+    image: postgres:17.12-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run make env first}
+      POSTGRES_DB: helpdesk
+      HELPDESK_DB_PASSWORD: ${HELPDESK_DB_PASSWORD:?Run make env first}
+      GATEWAY_DB_PASSWORD: ${GATEWAY_DB_PASSWORD:?Run make env first}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    networks: [backend]
+    healthcheck:
+      # -h makes this fail until the init scripts are done and Postgres accepts network connections.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "helpdesk"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8.8.6-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Run make env first}
+    # noeviction: running out of memory must cause an error, not silently forget a limit or a taint.
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction"]
+    volumes: ["redis-data:/data"]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    restart: unless-stopped
+    volumes: ["./config/prometheus.yml:/etc/prometheus/prometheus.yml:ro", "prometheus-data:/prometheus"]
+    networks: [backend]
+
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    restart: unless-stopped
+    ports: ["127.0.0.1:16686:16686"]
+    networks: [backend, internet]
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Run make env first}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./config/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["127.0.0.1:3000:3000"]
+    networks: [backend, internet]
+    depends_on: [prometheus]
+
+  # Started only by "make demo" and "make evals".
+  demo:
+    profiles: [demo]
+    build:
+      context: .
+      dockerfile: demo/Dockerfile
+      args: { GATEWAY_IMAGE: agent-security-gateway/gateway }
+    environment:
+      LITELLM_URL: http://litellm:4000
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-}
+      MCP_URL: http://mcp-helpdesk:9000/mcp
+      MCP_TOKEN: ${MCP_TOKEN:-}
+      GATEWAY_URL: http://gateway:8080
+    networks: [backend]
+
+networks:
+  frontend:
+  internet:
+  # "internal" means no way out to the internet. Only LiteLLM needs that, through the "internet" network.
+  backend: { internal: true }
+
+volumes:
+  postgres-data:
+  redis-data:
+  prometheus-data:
+  grafana-data:

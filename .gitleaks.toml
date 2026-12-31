@@ -1,0 +1,11 @@
+[extend]
+useDefault = true
+
+# tools.lock.json holds SHA-256 fingerprints of tool definitions, which look like keys but are not secret.
+# Only 64-character hex values in that one file are allowed.
+[[rules]]
+id = "generic-api-key"
+[[rules.allowlists]]
+condition = "AND"
+paths = ['''^config/tools\.lock\.json$''']
+regexes = ['''^[0-9a-f]{64}$''']

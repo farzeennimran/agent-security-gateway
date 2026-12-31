@@ -1,0 +1,12 @@
+# Runs everything with the scripted stand-in model: no Groq key, no Ollama, no internet.
+#   make up-offline
+services:
+  fake-llm:
+    build: { context: ., dockerfile: services/fake_llm/Dockerfile }
+    read_only: true
+    cap_drop: [ALL]
+    networks: [backend]
+  litellm:
+    volumes: !override ["./config/litellm.offline.yaml:/app/config.yaml:ro"]
+    depends_on:
+      fake-llm: { condition: service_healthy }

@@ -1,0 +1,5 @@
+pytest
+pytest-asyncio
+fakeredis[lua]
+pixeltable-pgserver
+ruff
