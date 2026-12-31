@@ -95,6 +95,14 @@ You need Docker with Compose, [Ollama](https://ollama.com) and a free [Groq API 
 | Jaeger traces | <http://localhost:16686> |
 | Gateway API docs | <http://localhost:8080/docs> |
 
+Jaeger Traces
+
+![Jaeger Traces](images/jaeger.png)
+
+Grafana Dashboard
+
+![Grafana Dashboard](images/grafana-dashboard.png)
+
 Then run `make demo` for the attacks (`make demo PAUSE=20` on Groq's free plan) and `make evals` for the measurements. `make up-offline` runs the same containers without Groq or Ollama, and `make help` lists everything.
 
 Without a Groq key, the agent falls back to Ollama. On a Mac without Docker Desktop, `colima start --cpu 4 --memory 6` provides Docker.
