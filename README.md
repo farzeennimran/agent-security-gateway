@@ -145,7 +145,7 @@ The set is small and written by the same author as the patterns, so treat it as 
 - The gateway uses LiteLLM's master key. A real deployment should give it a limited virtual key.
 
 ## Medium
-Read the article on [Medium/farzeeenimran](https://medium.com/@farzeeenimran/i-asked-an-ai-agent-to-unlock-a-colleagues-account-it-said-yes-dbd72ec660f1?sharedUserId=farzeeenimran) 
+Read the article on [Medium/farzeenimran](https://medium.com/@farzeeenimran/i-asked-an-ai-agent-to-unlock-a-colleagues-account-it-said-yes-dbd72ec660f1?sharedUserId=farzeeenimran) 
 
 ## Next steps
 
